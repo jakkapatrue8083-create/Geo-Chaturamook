@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ผังจำลองฐานอาคารจตุรมุข (ปราสาทบ้านเบญจ์)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans p-4 min-h-screen">
+    <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- แผงควบคุม (Control Panel) -->
+        <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-xl space-y-4">
+            <div>
+                <h1 class="text-xl font-bold text-amber-400 mb-1">🏛️ Geo Chaturamook</h1>
+                <p class="text-xs text-slate-400">สื่อจำลองเชิงมิติสัมพันธ์ บูรณาการคณิตศาสตร์และผังฐานอาคารจตุรมุขของปราสาทบ้านเบญจ์ </p>
+            </div>
+
+            <!-- ปุ่มแนบรูปภาพทางอากาศ -->
+            <div class="bg-slate-700/50 p-3 rounded-lg border border-slate-600 space-y-2">
+                <label class="block text-xs font-semibold text-amber-300">📷 เปลี่ยนภาพพื้นหลัง :</label>
+                <input type="file" id="imageUploader" accept="image/*" class="text-xs text-slate-300 file:mr-2 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-amber-500 file:text-slate-900 hover:file:bg-amber-400 cursor-pointer w-full" onchange="uploadImage(event)">
+            </div>
+
+            <div class="flex items-center justify-between bg-slate-700/50 p-3 rounded-lg border border-slate-600">
+                <label class="text-sm font-semibold text-amber-300">ใช้สัดส่วนทองคำ (ค่าประมาณ 1.618)</label>
+                <input type="checkbox" id="goldenRatioToggle" class="w-5 h-5 accent-amber-500 cursor-pointer" onchange="toggleGoldenRatio()">
+            </div>
+
+            <div class="flex items-center justify-between bg-slate-700/50 p-3 rounded-lg border border-slate-600">
+                <label class="text-sm font-semibold text-sky-300">แสดงฉากหลัง (Background)</label>
+                <input type="checkbox" id="aerialToggle" class="w-5 h-5 accent-sky-500 cursor-pointer" onchange="toggleAerialMap()">
+            </div>
+
+            <hr class="border-slate-700">
+
+            <!-- ปรับขนาดมิติ -->
+            <div class="space-y-3">
+                <div>
+                    <div class="flex justify-between text-sm mb-1">
+                        <span>ความกว้างของฐานกลาง (x):</span>
+                        <span id="xVal" class="font-bold text-amber-400">4.0</span> m
+                    </div>
+                    <input type="range" id="xInput" min="1" max="10" step="0.1" value="2" class="w-full accent-amber-500 cursor-pointer" oninput="updateModel()">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-sm mb-1">
+                        <span>ความยาวมุขที่ยื่นออกมา (y):</span>
+                        <span id="yVal" class="font-bold text-amber-400">2</span> m
+                    </div>
+                    <input type="range" id="yInput" min="0" max="10" step="0.1" value="2.5" class="w-full accent-amber-500 cursor-pointer" oninput="updateModel()">
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-sm mb-1">
+                        <span>ความสูงฐานอาคาร (h):</span>
+                        <span id="hVal" class="font-bold text-amber-400">6.0</span> m
+                    </div>
+                    <input type="range" id="hInput" min="1" max="10" step="0.1" value="1" class="w-full accent-amber-500 cursor-pointer" oninput="updateModel()">
+                </div>
+            </div>
+
+            <hr class="border-slate-700">
+
+            <!-- ผลการคำนวณทางคณิตศาสตร์ -->
+            <div class="space-y-2 text-xs bg-slate-900/60 p-3 rounded-lg border border-slate-700/50">
+                <div class="flex justify-between"><span class="text-slate-400">เส้นรอบรูปฐาน (P):</span> <span id="pRes" class="font-semibold text-slate-200">0</span> m</div>
+                <div class="flex justify-between"><span class="text-slate-400">พื้นที่ฐาน (A):</span> <span id="aRes" class="font-semibold text-emerald-400">0</span> m²</div>
+                <div class="flex justify-between"><span class="text-slate-400">ปริมาตรของฐาน (V):</span> <span id="vRes" class="font-semibold text-cyan-400">0</span> m³</div>
+                <div class="flex justify-between"><span class="text-slate-400">สัดส่วนจริง (y/x):</span> <span id="ratioRes" class="font-semibold text-amber-400">0</span></div>
+                <div class="flex justify-between"><span class="text-slate-400">ประสิทธิภาพเชิงพื้นที่(เทียบกับพื้นที่อาคารทรงสี่เหลี่ยม):</span> <span id="effRes" class="font-semibold text-blue-400">0%</span></div>
+            </div>
+            
+            <p class="text-[10px] text-slate-500 text-center">💡 หมุนด้วยคลิกลากเมาส์ซ้าย | ย้ายฉากด้วยคลิกลากเมาส์ขวา | ซูมด้วย Scroll</p>
+	    <p class="text-[10px] text-slate-500 text-center">📷 อัตราส่วน 1:3 โดยประมาณ</p>
+        </div>
+
+        <!-- หน้าจอแสดงผล 3D (3D Canvas Viewer) -->
+        <div class="lg:col-span-2 bg-slate-800 rounded-xl border border-slate-700 overflow-hidden relative min-h-[500px] flex items-center justify-center">
+            <div id="canvas3d" class="w-full h-full absolute inset-0"></div>
+        </div>
+
+    </div>
+
+    <script>
+        const PHI = 1.61803398875;
+        let scene, camera, renderer, controls, castleGroup, groundMapMesh;
+
+        function init3D() {
+            const container = document.getElementById('canvas3d');
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a);
+
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(0, 30, 25);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+
+            // ระบบแสง
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfff5ea, 0.9);
+            dirLight.position.set(20, 40, 20);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            // โหลดพื้นหลัง
+            createGroundMap();
+
+            castleGroup = new THREE.Group();
+            scene.add(castleGroup);
+
+            window.addEventListener('resize', onWindowResize);
+            updateModel();
+            animate();
+        }
+
+        function createGroundMap() {
+            const planeGeo = new THREE.PlaneGeometry(60, 33.75); // สัดส่วนภาพ 16:9
+            const textureLoader = new THREE.TextureLoader();
+
+            // พยายามโหลดรูป ban_ben_aerial.jpg หากล้มเหลว (ติด CORS) จะใช้ Canvas สำรองอัตโนมัติ
+            textureLoader.load(
+                'ban_ben_aerial.jpg',
+                function (texture) { // ถ้าสำเร็จ
+                    applyTextureToGround(texture, planeGeo);
+                },
+                undefined,
+                function (err) { // ถ้าล้มเหลว (ใช้วิธีสร้างภาพสำรองแทนเพื่อป้องกันจอมืด)
+                    console.warn("ไม่สามารถดึงรูปโดยตรงได้เนื่องจาก CORS Policy จึงเปิดใช้ระบบสำรอง");
+                    const fallbackTexture = createFallbackCanvas();
+                    applyTextureToGround(fallbackTexture, planeGeo);
+                }
+            );
+
+            // เส้นตารางกริดอ้างอิง
+            const grid = new THREE.GridHelper(100, 100, 0xf59e0b, 0x334155);
+            grid.position.y = -0.01;
+            scene.add(grid);
+        }
+
+        function applyTextureToGround(texture, planeGeo) {
+            if (groundMapMesh) scene.remove(groundMapMesh);
+
+            const planeMat = new THREE.MeshStandardMaterial({ map: texture,color: 0x888888, roughness: 0.8 });
+            groundMapMesh = new THREE.Mesh(planeGeo, planeMat);
+            groundMapMesh.rotation.x = -Math.PI / 2;
+            
+            // ปรับตำแหน่งภาพพื้นหลังให้จุดกากบาทซ้าย ตรงกับตำแหน่งโมเดล 3D
+            groundMapMesh.position.set(19, -0.15, 2.8);
+	    groundMapMesh.visible = false;
+            scene.add(groundMapMesh);
+        }
+
+        function uploadImage(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    const img = new Image();
+                    img.src = e.target.result;
+                    img.onload = function () {
+                        const texture = new THREE.Texture(img);
+                        texture.needsUpdate = true;
+                        const planeGeo = new THREE.PlaneGeometry(60, 60 * (img.height / img.width));
+                        applyTextureToGround(texture, planeGeo);
+                    };
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function createFallbackCanvas() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024; canvas.height = 576;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#7a7a58'; ctx.fillRect(0, 0, 1024, 576);
+            ctx.fillStyle = '#b5a482'; ctx.beginPath(); ctx.ellipse(512, 288, 450, 230, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#5c4e38'; ctx.lineWidth = 10; ctx.strokeRect(480, 120, 280, 330);
+            ctx.fillStyle = '#8c5d3b'; ctx.fillRect(580, 200, 70, 70); ctx.fillRect(580, 140, 50, 45); ctx.fillRect(580, 285, 50, 45);
+            ctx.fillStyle = '#4a3d2c'; ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 4;
+            const cx = 220, cy = 250, w = 45, l = 55;
+            ctx.beginPath(); ctx.rect(cx - w/2, cy - l - w/2, w, l*2 + w); ctx.rect(cx - l - w/2, cy - w/2, l*2 + w, w); ctx.fill(); ctx.stroke();
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function toggleGoldenRatio() {
+            const isGolden = document.getElementById('goldenRatioToggle').checked;
+            document.getElementById('yInput').disabled = isGolden;
+            if (isGolden) updateModel();
+        }
+
+        function toggleAerialMap() {
+            const showMap = document.getElementById('aerialToggle').checked;
+            if (groundMapMesh) groundMapMesh.visible = showMap;
+        }
+
+        function updateModel() {
+            let x = parseFloat(document.getElementById('xInput').value);
+            let h = parseFloat(document.getElementById('hInput').value);
+            let isGolden = document.getElementById('goldenRatioToggle').checked;
+            
+            let yInput = document.getElementById('yInput');
+            let y = isGolden ? x * PHI : parseFloat(yInput.value);
+            if (isGolden) yInput.value = y.toFixed(1);
+
+            let P = (4 * x) + (8 * y);
+            let A = (x * x) + (4 * x * y);
+            let V = A * h;
+            let ratio = y / x;
+            let maxSquareArea = Math.pow(P / 4, 2);
+            let efficiency = (A / maxSquareArea) * 100;
+
+            document.getElementById('xVal').innerText = x.toFixed(1);
+            document.getElementById('yVal').innerText = y.toFixed(1);
+            document.getElementById('hVal').innerText = h.toFixed(1);
+            document.getElementById('pRes').innerText = P.toFixed(2);
+            document.getElementById('aRes').innerText = A.toFixed(2);
+            document.getElementById('vRes').innerText = V.toFixed(2);
+            document.getElementById('ratioRes').innerText = ratio.toFixed(2);
+            document.getElementById('effRes').innerText = efficiency.toFixed(1) + "%";
+
+            build3DCastle(x, y, h);
+        }
+
+        function build3DCastle(x, y, h) {
+            while(castleGroup.children.length > 0) { 
+                castleGroup.remove(castleGroup.children[0]); 
+            }
+
+            const stoneMaterial = new THREE.MeshStandardMaterial({ color: 0x8c4327, roughness: 0.95 });
+            const centerMaterial = new THREE.MeshStandardMaterial({ color: 0xbd6238, roughness: 0.9 });
+
+            // 1. อาคารประธานกลาง
+            const coreGeo = new THREE.BoxGeometry(x, h*0.70, x);
+            const coreMesh = new THREE.Mesh(coreGeo, centerMaterial);
+            coreMesh.position.y = h / 2;
+            coreMesh.castShadow = true;
+            castleGroup.add(coreMesh);
+
+            // 2. มุขยื่น 4 ทิศ
+            const wingGeoX = new THREE.BoxGeometry(y, h * 0.85, x);
+            const wingGeoZ = new THREE.BoxGeometry(x, h * 0.85, y);
+
+            const wingRight = new THREE.Mesh(wingGeoX, stoneMaterial);
+            wingRight.position.set(x/2 + y/2, (h * 0.85)/2, 0);
+            castleGroup.add(wingRight);
+
+            const wingLeft = new THREE.Mesh(wingGeoX, stoneMaterial);
+            wingLeft.position.set(-(x/2 + y/2), (h * 0.85)/2, 0);
+            castleGroup.add(wingLeft);
+
+            const wingFront = new THREE.Mesh(wingGeoZ, stoneMaterial);
+            wingFront.position.set(0, (h * 0.85)/2, x/2 + y/2);
+            castleGroup.add(wingFront);
+
+            const wingBack = new THREE.Mesh(wingGeoZ, stoneMaterial);
+            wingBack.position.set(0, (h * 0.85)/2, -(x/2 + y/2));
+            castleGroup.add(wingBack);
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas3d');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = init3D;
+    </script>
+</body>
+</html>
